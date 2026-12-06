@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой список</title>
+<style>
+  :root {
+    --bg: #14151a; --card: #1e2027; --text: #eceef3; --muted: #9aa0ae;
+    --accent: #ff6a00; --line: #2b2e38; --ok: #2e9e4f;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f5f8; --card: #fff; --text: #1a1c22; --muted: #6a7080; --line: #e1e4ea; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { max-width: 1200px; margin: 0 auto; padding: 24px 16px 4px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 26px; flex: 1; }
+  .count { color: var(--muted); font-size: 14px; }
+  button, select, input { font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  input { cursor: text; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row.grow input { flex: 1; min-width: 180px; }
+  .spacer { flex: 1; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  #results { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+  .res { display: flex; gap: 12px; align-items: center; background: var(--card);
+         border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin-bottom: 8px; cursor: pointer; }
+  .res:hover { border-color: var(--accent); }
+  .res img, .res .ph { width: 44px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--line); flex: none; }
+  .res b { display: block; }
+  .res small { color: var(--muted); }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 12px 16px 16px;
+         display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+  @media (min-width: 700px) { main { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          overflow: hidden; display: flex; flex-direction: column; }
+  .poster { position: relative; display: block; aspect-ratio: 2 / 3;
+            background: var(--line) center / cover no-repeat; }
+  .card.watched .poster { filter: grayscale(.8) brightness(.55); }
+  .badge { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 6px;
+           font-weight: 700; font-size: 14px; color: #fff; background: #777; }
+  .badge.good { background: #2e9e4f; } .badge.mid { background: #8a8a8a; } .badge.bad { background: #c0392b; }
+  .type { position: absolute; bottom: 8px; left: 8px; font-size: 11px; padding: 2px 7px;
+          border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; }
+  .seen { position: absolute; top: 8px; right: 8px; background: var(--ok); color: #fff;
+          font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+  .info { padding: 10px 12px 6px; flex: 1; }
+  .title { font-weight: 650; margin: 0 0 2px; color: inherit; text-decoration: none; display: block; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .desc { color: var(--muted); font-size: 13px; display: -webkit-box;
+          -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .actions { display: flex; gap: 6px; padding: 8px 12px 12px; }
+  .actions button { padding: 5px 10px; font-size: 13px; }
+  .actions .w { flex: 1; }
+  .actions .w.on { background: var(--ok); border-color: var(--ok); }
+  .actions .del { color: var(--muted); }
+  .empty { grid-column: 1 / -1; color: var(--muted); text-align: center; padding: 40px 0; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #c0392b;
+           color: #fff; padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; z-index: 9; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🎬 Мой список</h1>
+    <span class="count" id="count"></span>
+    <button id="lock" title="Войти / выйти"></button>
+  </div>
+
+  <form class="row grow" id="addForm">
+    <input id="addInput" placeholder="Добавить: название или ссылка на Кинопоиск" autocomplete="off">
+    <button type="submit">Найти</button>
+  </form>
+</header>
+
+<div id="results"></div>
+
+<header style="padding-top:8px">
+  <div class="row">
+    <div class="group" id="statusFilter"></div>
+    <div class="group" id="typeFilter"></div>
+    <span class="spacer"></span>
+    <input id="search" type="search" placeholder="Поиск по списку" style="min-width:140px">
+    <select id="sort">
+      <option value="added">Сначала новые</option>
+      <option value="rating">По рейтингу</option>
+      <option value="year">По году</option>
+      <option value="title">По названию</option>
+    </select>
+  </div>
+</header>
+
+<main id="grid"></main>
+<footer>Данные и оценки — Кинопоиск</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cls = (r) => (r >= 7 ? "good" : r >= 5 ? "mid" : "bad");
+
+let items = [];
+let status = "all";      // all | todo | done
+let typeFilter = "Все";
+
+// ---------- API ----------
+const getPw = () => localStorage.getItem("pw") || "";
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+async function api(method, path, body, retry = true) {
+  if (!getPw()) {
+    const p = prompt("Пароль для редактирования:");
+    if (!p) throw new Error("cancel");
+    localStorage.setItem("pw", p);
+  }
+  const r = await fetch("/api/" + path, {
+    method,
+    headers: { "Content-Type": "application/json", "X-Password": getPw() },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    localStorage.removeItem("pw"); renderLock();
+    if (retry) return api(method, path, body, false);
+  }
+  if (!r.ok) throw new Error(data.error || "Ошибка " + r.status);
+  renderLock();
+  return data;
+}
+
+async function run(fn) {
+  try { return await fn(); }
+  catch (e) { if (e.message !== "cancel") toast(e.message); }
+}
+
+// ---------- рендер ----------
+function renderLock() {
+  $("lock").textContent = getPw() ? "🔓 Выйти" : "🔒 Войти";
+}
+
+function renderFilters() {
+  const st = [["all", "Все"], ["todo", "Не просмотрено"], ["done", "Просмотрено"]];
+  $("statusFilter").innerHTML = st.map(([k, l]) => `<button data-s="${k}" class="${status === k ? "on" : ""}">${l}</button>`).join("");
+  const types = ["Все", ...new Set(items.map((m) => m.type))];
+  $("typeFilter").innerHTML = types.length > 2
+    ? types.map((t) => `<button data-t="${esc(t)}" class="${typeFilter === t ? "on" : ""}">${esc(t)}</button>`).join("")
+    : "";
+}
+
+function cardHTML(m) {
+  const rating = m.rating ? `<span class="badge ${cls(m.rating)}">${m.rating.toFixed(1)}</span>` : "";
+  const bg = m.poster ? `style="background-image:url('${esc(m.poster)}')"` : "";
+  return `<div class="card ${m.watched ? "watched" : ""}">
+    <a class="poster" href="${esc(m.url)}" target="_blank" rel="noopener" ${bg}>
+      ${rating}${m.watched ? '<span class="seen">✓ Просмотрено</span>' : ""}<span class="type">${esc(m.type)}</span>
+    </a>
+    <div class="info">
+      <a class="title" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>
+      <div class="meta">${[m.year, (m.genres || []).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>
+      <div class="desc">${esc(m.description)}</div>
+    </div>
+    <div class="actions">
+      <button class="w ${m.watched ? "on" : ""}" data-w="${m.id}">${m.watched ? "✓ Просмотрено" : "Отметить"}</button>
+      <button class="del" data-d="${m.id}" title="Удалить">✕</button>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const left = items.filter((m) => !m.watched).length;
+  $("count").textContent = items.length ? `Осталось: ${left} из ${items.length}` : "";
+  const q = $("search").value.trim().toLowerCase();
+  let list = items.filter((m) => {
+    if (status === "todo" && m.watched) return false;
+    if (status === "done" && !m.watched) return false;
+    if (typeFilter !== "Все" && m.type !== typeFilter) return false;
+    if (q && !`${m.title} ${m.original || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const s = $("sort").value;
+  if (s !== "added") {
+    list = [...list].sort((a, b) =>
+      s === "rating" ? (b.rating || 0) - (a.rating || 0) :
+      s === "year" ? (b.year || 0) - (a.year || 0) :
+      a.title.localeCompare(b.title, "ru"));
+  }
+  $("grid").innerHTML = list.length ? list.map(cardHTML).join("")
+    : `<div class="empty">${items.length ? "Ничего не подходит под фильтр" : "Список пуст — добавьте первый фильм сверху"}</div>`;
+  renderFilters();
+}
+
+// ---------- события ----------
+$("statusFilter").onclick = (e) => { if (e.target.dataset.s) { status = e.target.dataset.s; render(); } };
+$("typeFilter").onclick = (e) => { if (e.target.dataset.t) { typeFilter = e.target.dataset.t; render(); } };
+$("search").oninput = render;
+$("sort").onchange = render;
+
+$("lock").onclick = () => {
+  if (getPw()) { localStorage.removeItem("pw"); renderLock(); toast("Вы вышли на этом устройстве"); }
+  else run(() => api("GET", "check"));
+};
+
+$("grid").onclick = (e) => {
+  const w = e.target.closest("[data-w]");
+  const d = e.target.closest("[data-d]");
+  if (w) toggleWatched(Number(w.dataset.w));
+  if (d) removeItem(Number(d.dataset.d));
+};
+
+async function toggleWatched(id) {
+  const m = items.find((i) => i.id === id);
+  if (!m) return;
+  const prev = m.watched;
+  m.watched = !prev; render();                       // сразу показываем
+  const ok = await run(() => api("PATCH", "items/" + id, { watched: m.watched }));
+  if (!ok) { m.watched = prev; render(); }           // не вышло — откатываем
+}
+
+async function removeItem(id) {
+  const m = items.find((i) => i.id === id);
+  if (!m || !confirm(`Удалить «${m.title}» из списка?`)) return;
+  const ok = await run(() => api("DELETE", "items/" + id));
+  if (ok) { items = items.filter((i) => i.id !== id); render(); }
+}
+
+// ---------- добавление ----------
+$("addForm").onsubmit = (e) => {
+  e.preventDefault();
+  const q = $("addInput").value.trim();
+  if (!q) return;
+  const direct = q.match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/) || q.match(/^(\d+)$/);
+  if (direct) return addById(Number(direct[1]));
+  run(async () => {
+    $("results").innerHTML = `<div class="res"><small>Ищу…</small></div>`;
+    const { results } = await api("GET", "search?q=" + encodeURIComponent(q));
+    $("results").innerHTML = results.length
+      ? results.map((r) => `<div class="res" data-id="${r.id}">
+          ${r.poster ? `<img src="${esc(r.poster)}" alt="">` : '<div class="ph"></div>'}
+          <div><b>${esc(r.title)}</b>
+          <small>${[r.year, r.type, r.rating ? "★ " + r.rating : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+        </div>`).join("")
+      : `<div class="res"><small>Ничего не найдено. Попробуйте другое название или вставьте ссылку на Кинопоиск.</small></div>`;
+  }).then(() => {}, () => {});
+};
+
+$("results").onclick = (e) => {
+  const r = e.target.closest("[data-id]");
+  if (r) addById(Number(r.dataset.id));
+};
+
+async function addById(id) {
+  const data = await run(() => api("POST", "items", { id }));
+  if (data) {
+    items.unshift(data.item);
+    $("addInput").value = ""; $("results").innerHTML = "";
+    render();
+  }
+}
+
+// ---------- старт ----------
+async function init() {
+  renderLock(); render();
+  try {
+    items = (await (await fetch("/api/items")).json()).items || [];
+  } catch { toast("Не удалось загрузить список"); }
+  render();
+}
+init();
+</script>
+</body>
+</html>
