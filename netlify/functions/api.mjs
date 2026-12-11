@@ -130,6 +130,12 @@ export default async (req) => {
       const it = items.find((i) => String(i.id) === id);
       if (!it) return json({ error: "Не найдено" }, 404);
       if (typeof body.watched === "boolean") it.watched = body.watched;
+      if ("myRating" in body) {
+        const r = body.myRating;
+        if (r === null) it.myRating = null;
+        else if (Number.isInteger(r) && r >= 1 && r <= 10) it.myRating = r;
+        else return json({ error: "Оценка должна быть от 1 до 10" }, 400);
+      }
       await writeItems(items);
       return json({ item: it });
     }
