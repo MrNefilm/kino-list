@@ -56,6 +56,9 @@
   .meta { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
   .desc { color: var(--muted); font-size: 13px; display: -webkit-box;
           -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .mine { display: flex; align-items: center; gap: 8px; padding: 0 12px 4px; font-size: 13px; color: var(--muted); }
+  .mine select { padding: 3px 8px; font-size: 13px; border-radius: 8px; }
+  .mine select.set { border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .actions { display: flex; gap: 6px; padding: 8px 12px 12px; }
   .actions button { padding: 5px 10px; font-size: 13px; }
   .actions .w { flex: 1; }
@@ -91,7 +94,8 @@
     <input id="search" type="search" placeholder="Поиск по списку" style="min-width:140px">
     <select id="sort">
       <option value="added">Сначала новые</option>
-      <option value="rating">По рейтингу</option>
+      <option value="rating">По рейтингу Кинопоиска</option>
+      <option value="mine">По моей оценке</option>
       <option value="year">По году</option>
       <option value="title">По названию</option>
     </select>
@@ -172,6 +176,11 @@ function cardHTML(m) {
       <div class="meta">${[m.year, (m.genres || []).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>
       <div class="desc">${esc(m.description)}</div>
     </div>
+    ${m.watched ? `<div class="mine">Моя оценка:
+      <select data-r="${m.id}" class="${m.myRating ? "set" : ""}">
+        <option value="">—</option>
+        ${[10,9,8,7,6,5,4,3,2,1].map((n) => `<option value="${n}" ${m.myRating === n ? "selected" : ""}>${n}</option>`).join("")}
+      </select></div>` : ""}
     <div class="actions">
       <button class="w ${m.watched ? "on" : ""}" data-w="${m.id}">${m.watched ? "✓ Просмотрено" : "Отметить"}</button>
       <button class="del" data-d="${m.id}" title="Удалить">✕</button>
@@ -194,6 +203,7 @@ function render() {
   if (s !== "added") {
     list = [...list].sort((a, b) =>
       s === "rating" ? (b.rating || 0) - (a.rating || 0) :
+      s === "mine" ? (b.myRating || 0) - (a.myRating || 0) :
       s === "year" ? (b.year || 0) - (a.year || 0) :
       a.title.localeCompare(b.title, "ru"));
   }
@@ -211,6 +221,18 @@ $("sort").onchange = render;
 $("lock").onclick = () => {
   if (getPw()) { localStorage.removeItem("pw"); renderLock(); toast("Вы вышли на этом устройстве"); }
   else run(() => api("GET", "check"));
+};
+
+$("grid").onchange = async (e) => {
+  const sel = e.target.closest("[data-r]");
+  if (!sel) return;
+  const m = items.find((i) => i.id === Number(sel.dataset.r));
+  if (!m) return;
+  const prev = m.myRating ?? null;
+  m.myRating = sel.value ? Number(sel.value) : null;
+  render();
+  const ok = await run(() => api("PATCH", "items/" + m.id, { myRating: m.myRating }));
+  if (!ok) { m.myRating = prev; render(); }
 };
 
 $("grid").onclick = (e) => {
